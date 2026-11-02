@@ -412,8 +412,8 @@ void print_progress(const Options &o, const Session &s, double pairs_per_second)
     std::print("Pairs {} (+{} ={} -{}) Elo {:.2f} [{:.2f}, {:.2f}]", s.stats.pairs(), s.stats.wins,
                s.stats.draws, s.stats.losses, r.elo, r.elo_interval[0], r.elo_interval[1]);
     if (o.sprt_enabled) {
-        std::print(" LLR {:.2f} / [{:.2f}, {:.2f}] SPRT [{:g}, {:g}] α={:g} β={:g}", r.llr, r.lower, r.upper,
-                   o.sprt.elo0, o.sprt.elo1, o.sprt.alpha, o.sprt.beta);
+        std::print(" LLR {:.2f} ({:.2f}, {:.2f}) <{:g}, {:g}>", r.llr, r.lower, r.upper, o.sprt.elo0,
+                   o.sprt.elo1);
     }
 
     std::println(" {:.2f} pairs/s", pairs_per_second);
