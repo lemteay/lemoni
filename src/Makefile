@@ -1,5 +1,6 @@
 SRC := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-BUILD ?= $(abspath $(SRC)/../build/make)
+BRANCH := $(shell git -C $(SRC) branch --show-current)
+BUILD ?= $(abspath $(SRC)/../build/$(or $(BRANCH),detached))
 
 ifeq ($(origin CXX),default)
 CXX := clang++
