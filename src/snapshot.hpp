@@ -57,6 +57,10 @@ struct PlayerSnapshot {
 
 inline constexpr std::uint16_t all_upper_known = (1u << (width * (rows - visible_rows))) - 1;
 
+constexpr int opponent_of(int player) {
+    return 1 - player;
+}
+
 struct GameSnapshot {
     RuleConfig rules;
     std::uint64_t frame{};

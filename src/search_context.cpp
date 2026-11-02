@@ -12,7 +12,7 @@ struct AttackRange {
 };
 
 AttackRange attack_balance(const GameSnapshot &o, int player, const std::optional<AttackThreat> &threat) {
-    const auto queued = o.player(player).incoming - o.player(1 - player).incoming;
+    const auto queued = o.player(player).incoming - o.player(opponent_of(player)).incoming;
     AttackRange result{queued, queued};
 
     if (threat) {
@@ -33,13 +33,13 @@ bool expected_attack(const GameSnapshot &before, const GameSnapshot &after, int 
     }
     if (solo && before.player(player).incoming == after.player(player).incoming &&
         before.player(player).confirmed == after.player(player).confirmed &&
-        after.player(1 - player).incoming < before.player(1 - player).incoming) {
+        after.player(opponent_of(player)).incoming < before.player(opponent_of(player)).incoming) {
         return true;
     }
     if (!before_threat) {
         return before.player(player).incoming == after.player(player).incoming &&
                before.player(player).confirmed == after.player(player).confirmed &&
-               before.player(1 - player).incoming == after.player(1 - player).incoming;
+               before.player(opponent_of(player)).incoming == after.player(opponent_of(player)).incoming;
     }
 
     // Announcing a forecast pulse transfers it into either side's garbage queue.
@@ -75,7 +75,7 @@ bool plan_outdated(const GameSnapshot &a, const GameSnapshot &b, int player,
 VersusSearchContext versus_context(const Searcher &ai, const GameSnapshot &o, int player,
                                    const std::optional<AttackThreat> &threat, OpponentRead read) {
     const auto &me = o.player(player);
-    const auto &enemy = o.player(1 - player);
+    const auto &enemy = o.player(opponent_of(player));
     VersusSearchContext context;
     auto &evaluation = context.evaluation;
 
@@ -159,7 +159,7 @@ bool use_solo_counter(const GameSnapshot &o, const AttackThreat &threat, int pla
 
     constexpr std::int64_t min_garbage = 39;
     const auto &me = o.player(player);
-    const auto &opponent = o.player(1 - player);
+    const auto &opponent = o.player(opponent_of(player));
     const auto pending = me.incoming - me.confirmed;
     Potential opponent_potential;
     if (opponent.pending_board.has_value()) {
@@ -178,7 +178,7 @@ StrategyInput strategy_input(const GameSnapshot &o, int player) {
     if (const auto own = snapshot_threat(o, player)) {
         input.own = build_chain_observation(*own, true);
     }
-    if (const auto opponent = snapshot_threat(o, 1 - player)) {
+    if (const auto opponent = snapshot_threat(o, opponent_of(player))) {
         input.opponent = build_chain_observation(*opponent, false);
     }
 

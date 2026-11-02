@@ -11,8 +11,8 @@ struct RemainingGarbage {
 
 RemainingGarbage remaining_garbage(const GameSnapshot &o, int player, const StrategyChain &enemy,
                                    const std::optional<StrategyChain> &own) {
-    std::array<std::int64_t, 2> pending{o.player(player).incoming, o.player(1 - player).incoming};
-    auto confirmed = o.player(1 - player).confirmed;
+    std::array<std::int64_t, 2> pending{o.player(player).incoming, o.player(opponent_of(player)).incoming};
+    auto confirmed = o.player(opponent_of(player)).confirmed;
     const std::array<std::span<const IncomingAttack>, 2> future{
         own ? std::span<const IncomingAttack>(own->future) : std::span<const IncomingAttack>{}, enemy.future};
     std::array<std::size_t, 2> at{};
@@ -75,43 +75,43 @@ RemainingGarbage remaining_garbage(const GameSnapshot &o, int player, const Stra
     return {pending[1], confirmed};
 }
 
-bool opponent_overwhelmed(const GameSnapshot &o, int player, const StrategyInput &input) {
-    const auto &enemy = o.player(1 - player);
+bool player_overwhelmed(const GameSnapshot &o, int player, const std::optional<StrategyChain> &chain,
+                        const std::optional<StrategyChain> &attacker_chain) {
+    const auto &me = o.player(player);
     constexpr int limit = width * visible_rows;
-    if (enemy.incoming < limit && !input.own) {
+    if (me.incoming < limit && !attacker_chain) {
         return false;
     }
 
-    if (input.opponent) {
-        return remaining_garbage(o, player, *input.opponent, input.own).confirmed >= limit;
+    if (chain) {
+        return remaining_garbage(o, opponent_of(player), *chain, attacker_chain).confirmed >= limit;
     }
 
-    if (enemy.confirmed < limit || !enemy.active || !colored(enemy.active->colors.axis) ||
-        !colored(enemy.active->colors.child) ||
-        (enemy.phase != Phase::Control && enemy.phase != Phase::LockWait)) {
+    if (me.confirmed < limit || !me.active || !colored(me.active->colors.axis) ||
+        !colored(me.active->colors.child) || (me.phase != Phase::Control && me.phase != Phase::LockWait)) {
         return false;
     }
 
     const Engine engine(o.rules);
-    const State initial{.board = enemy.visible};
-    const VersusProgress progress{.confirmed = enemy.confirmed,
-                                  .carry = enemy.unconverted_points
-                                               ? enemy.attack_carry.value_or(AttackCarry{})
-                                               : enemy.attack_carry.value_or(AttackCarry{999999, 1000000}),
-                                  .unconverted_points = enemy.unconverted_points.value_or(0),
-                                  .totals = {.all_clear_bonus = enemy.all_clear_bonus}};
+    const State initial{.board = me.visible};
+    const VersusProgress progress{.confirmed = me.confirmed,
+                                  .carry = me.unconverted_points
+                                               ? me.attack_carry.value_or(AttackCarry{})
+                                               : me.attack_carry.value_or(AttackCarry{999999, 1000000}),
+                                  .unconverted_points = me.unconverted_points.value_or(0),
+                                  .totals = {.all_clear_bonus = me.all_clear_bonus}};
 
     for (int x = 0; x < width; x++) {
         for (int r = 0; r < 4; r++) {
-            GridBoard landed(enemy.visible);
+            GridBoard landed(me.visible);
             const Placement placement{x, Rotation(r)};
-            if (!place(landed, enemy.active->colors, placement)) {
+            if (!place(landed, me.active->colors, placement)) {
                 continue;
             }
             const auto move =
                 engine.resolve_move(landed, placement, 1, 0, gravity_rows, ResolutionTiming::Exact);
-            const auto turn = engine.simulate_versus_turn(initial, progress, move, enemy.active->colors,
-                                                          {.frame = o.frame});
+            const auto turn =
+                engine.simulate_versus_turn(initial, progress, move, me.active->colors, {.frame = o.frame});
             if (turn->versus.confirmed + turn->garbage < limit) {
                 return false;
             }
@@ -133,6 +133,26 @@ VersusSearchContext request_versus(const Searcher &searcher, const PlanRequest &
     }
 
     return versus_context(searcher, o, player, source.threat, OpponentRead::None);
+}
+
+// Whether the chosen move still leaves a full screen of confirmed garbage once both chains resolve.
+bool hopeless(const Searcher &searcher, const PlanRequest &source, int player, const Result &search) {
+    const auto &o = source.observation;
+    if (o.rules.mode != MatchMode::Versus || !source.complete || search.candidates.empty()) {
+        return false;
+    }
+    const auto &best = search.candidates.front();
+    if (best.eval <= LOSS_VALUE || best.root_index >= source.roots.size()) {
+        return false;
+    }
+
+    const auto &me = o.player(player);
+    const auto context = versus_context(searcher, o, player, source.threat, OpponentRead::None);
+    const State initial{.board = me.visible};
+    const auto turn = Engine(o.rules).simulate_versus_turn(
+        initial, searcher.initial_versus(initial, context).versus, source.roots[best.root_index],
+        me.active->colors, context.timeline());
+    return turn && turn->versus.confirmed + turn->garbage >= width * visible_rows;
 }
 } // namespace
 
@@ -178,8 +198,9 @@ void Bot::observe(const GameSnapshot &o) {
 
 PlanRequest Bot::request(const GameSnapshot &o) const {
     const bool complete = snapshot_complete(o);
-    const auto threat =
-        complete && o.rules.mode == MatchMode::Versus ? snapshot_threat(o, 1 - player_) : std::nullopt;
+    const auto threat = complete && o.rules.mode == MatchMode::Versus
+                            ? snapshot_threat(o, opponent_of(player_))
+                            : std::nullopt;
     auto context = strategy_context(o.frame);
     auto deadline = solo(o) ? std::optional(chain_draw_deadline(o.frame)) : std::nullopt;
 
@@ -227,6 +248,13 @@ PlanResult Bot::search(const PlanRequest &source, const SearchBudget &budget) co
                               : search_versus_scenarios(searcher, initial, pairs, generate,
                                                         request_versus(searcher, source, player_),
                                                         versus_scenario_samples, budget);
+    // Losing, concede.
+    if (!options_.solo && hopeless(searcher, source, player_, search)) {
+        Candidate concession;
+        concession.placement = spawn_placement;
+        concession.eval = LOSS_VALUE;
+        search.candidates = {concession};
+    }
     return {std::move(search), source.draw_deadline};
 }
 
@@ -246,7 +274,7 @@ void Bot::reset_strategy() {
 void Bot::observe_strategy(const GameSnapshot &o, const StrategyInput &input) {
     // Winning, enter solo mode to prevent further chains.
     if (o.rules.mode == MatchMode::Versus && !solo(o) && snapshot_complete(o) &&
-        opponent_overwhelmed(o, player_, input)) {
+        player_overwhelmed(o, opponent_of(player_), input.opponent, input.own)) {
         opponent_overwhelmed_ = true;
         solo_since_ = o.frame;
         round_frames_ = 32 * 60;

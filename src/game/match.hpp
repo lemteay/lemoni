@@ -150,13 +150,14 @@ template <class Board> class Match {
             if (delay && outgoing && outgoing < events.attack[p] && !countered[p]) {
                 player.outgoing.add({player.chain_id, state_.frame + delay, outgoing, false, true});
             } else if (players == 2) {
-                state_.players[1 - p].incoming.add({player.chain_id, state_.frame * 2 + p, outgoing, false});
+                state_.players[opponent_of(p)].incoming.add(
+                    {player.chain_id, state_.frame * 2 + p, outgoing, false});
             }
         }
 
         for (int p = 0; p < players; p++) {
             if (players == 2 && events.finished[p]) {
-                state_.players[1 - p].incoming.confirm(state_.players[p].chain_id);
+                state_.players[opponent_of(p)].incoming.confirm(state_.players[p].chain_id);
             }
         }
 
