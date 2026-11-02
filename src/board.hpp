@@ -111,6 +111,11 @@ class BitBoard {
 
     std::array<int, width> heights() const;
     std::array<std::uint16_t, width> occupied_cols() const;
+
+    int colored_count() const {
+        return planes_[0].count() + planes_[1].count() + planes_[2].count() + planes_[3].count();
+    }
+
     bool all_clear() const;
     ClearInfo find_clear() const;
     void erase(const ClearInfo &info);

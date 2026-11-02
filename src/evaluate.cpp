@@ -139,7 +139,7 @@ struct Trigger {
     std::int64_t score = 0, four_cell_score = 0;
 };
 
-double fired_value(const ChainResult &chain, int cost, int depth, double available,
+double fired_value(const ChainResult &chain, int cost, int depth, double available, double resource,
                    const PotentialParams &params) {
     const auto efficient = efficient_score(chain.chains);
     const auto &penalties = params.penalties;
@@ -157,7 +157,7 @@ double fired_value(const ChainResult &chain, int cost, int depth, double availab
         }
     }
 
-    return std::sqrt(adjusted_score) * std::sqrt(1 - params.safety * (1 - available)) -
+    return resource * std::sqrt(adjusted_score) * std::sqrt(1 - params.safety * (1 - available)) -
            params.cost_penalty * (cost - 1) - params.ignition_height_penalty * depth * depth;
 }
 
@@ -169,6 +169,7 @@ struct ExtensionSearch {
     const Potential &best;
     int top;
     int capacity;
+    double resource;
     const PotentialParams &params;
 
     double search(const Trigger &trigger, const Board &after, const std::array<int, width> &tail_heights,
@@ -274,7 +275,8 @@ struct ExtensionSearch {
                 const int total_cost = trigger.cost + cost;
                 const double available = extension_supply_probability(capacity, trigger.cost, cost);
                 const double readiness = std::clamp((params.remaining - 12.) / (36. * total_cost), 0.0, 1.0);
-                const double value = std::max(0.0, fired_value(chain, total_cost, depth, available, params));
+                const double value =
+                    std::max(0.0, fired_value(chain, total_cost, depth, available, resource, params));
                 const double extra = readiness * readiness * value * value - best.value * best.value;
 
                 gain = std::max(gain, (cost > 1 ? complex_weight : 1.0) * extra);
@@ -302,6 +304,7 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
         }
     }
     capacity = std::min(capacity, 2 * std::max(0, (params.remaining - 12) / 36));
+    const double resource = 1 + 0.2 * original.colored_count() / (width * visible_rows);
 
     Potential best;
     Board best_after;
@@ -334,7 +337,7 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
 
         const double available = params.safety == 0 ? 1 : supply_probability(capacity, cost);
         const int depth = std::max(0, top - (heights[x] + cost - 1) - 1);
-        const double value = fired_value(chain, cost, depth, available, params);
+        const double value = fired_value(chain, cost, depth, available, resource, params);
         if (value < best.value) {
             return;
         }
@@ -385,6 +388,7 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
             .best = best,
             .top = top,
             .capacity = capacity,
+            .resource = resource,
             .params = params,
         };
         const int max_ext_cost = params.growth_extension > 0 ? 2 : 1;

@@ -1,4 +1,5 @@
 #include "search_context.hpp"
+#include "evaluate.hpp"
 
 namespace lemoni {
 namespace {
@@ -158,9 +159,14 @@ bool use_solo_counter(const GameSnapshot &o, const AttackThreat &threat, int pla
 
     constexpr std::int64_t min_garbage = 39;
     const auto &me = o.player(player);
+    const auto &opponent = o.player(1 - player);
     const auto pending = me.incoming - me.confirmed;
+    Potential opponent_potential;
+    if (opponent.pending_board.has_value()) {
+        opponent_potential = chain_potential(*opponent.pending_board, o.rules);
+    }
 
-    return threat.chain.minimum + pending >= min_garbage;
+    return (threat.chain.minimum + pending >= min_garbage) && opponent_potential.value < 8;
 }
 
 StrategyInput strategy_input(const GameSnapshot &o, int player) {
