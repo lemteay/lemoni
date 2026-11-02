@@ -1,0 +1,4 @@
+{
+  global: lemoni_bot_module; lemoni_bot_identity;
+  local: *;
+};
