@@ -8,7 +8,7 @@ struct Options {
     int round_frames = 1800;
     int search_min = 2;
     int search_max = 9999;
-    std::size_t vs_beam_width = 128, vs_depth = 5;
+    std::size_t vs_beam_width = 99, vs_depth = 5, vs_start_width = 6, vs_prefix_width = 41;
     std::size_t solo_beam_width = 128, solo_depth = 10;
     bool solo = false;
     std::size_t next = 2;

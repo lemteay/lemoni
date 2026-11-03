@@ -8,7 +8,7 @@ inline constexpr int default_shared_pieces = 6;
 struct BotOptions {
     // Timed searches are not node-limited by default.
     std::uint64_t node_limit = std::numeric_limits<std::uint64_t>::max();
-    std::size_t beam_width = 128;
+    std::size_t beam_width = 0;
     int solo_depth = 10;
     int versus_depth = 0; // Zero keeps the bot default.
     int thinking_frames = 2;

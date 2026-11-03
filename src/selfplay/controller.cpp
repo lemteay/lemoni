@@ -7,9 +7,9 @@ namespace {
 bot::Options bot_options(const BotOptions &o) {
     return {.search_min = o.search_min,
             .search_max = o.search_max,
-            .vs_beam_width = o.beam_width,
+            .vs_beam_width = o.beam_width ? o.beam_width : bot::Options{}.vs_beam_width,
             .vs_depth = o.versus_depth ? std::size_t(o.versus_depth) : bot::Options{}.vs_depth,
-            .solo_beam_width = o.beam_width,
+            .solo_beam_width = o.beam_width ? o.beam_width : bot::Options{}.solo_beam_width,
             .solo_depth = std::size_t(o.solo_depth),
             .node_limit = o.node_limit};
 }

@@ -225,13 +225,17 @@ PlanResult Bot::search(const PlanRequest &source, const SearchBudget &budget) co
     const auto &o = source.observation;
     assert(searchable(o, player_));
     const auto &me = o.player(player_);
-    const Searcher searcher(o.rules,
-                            {.beam_width = source.solo ? options_.solo_beam_width : options_.vs_beam_width,
-                             .max_depth = !source.complete ? 1
-                                          : source.solo    ? options_.solo_depth
-                                                           : options_.vs_depth,
-                             .search_frames = options_.search_max,
-                             .node_limit = options_.node_limit});
+    const SearchOptions defaults;
+    const Searcher searcher(
+        o.rules,
+        {.beam_width = source.solo ? options_.solo_beam_width : options_.vs_beam_width,
+         .max_depth = !source.complete ? 1
+                      : source.solo    ? options_.solo_depth
+                                       : options_.vs_depth,
+         .search_frames = options_.search_max,
+         .node_limit = options_.node_limit,
+         .scenario_start_width = source.solo ? defaults.scenario_start_width : options_.vs_start_width,
+         .scenario_prefix_width = source.solo ? defaults.scenario_prefix_width : options_.vs_prefix_width});
 
     std::vector pairs{me.active->colors};
     const auto next = std::span<const Pair>(me.next).first(std::min(options_.next, me.next.size()));
