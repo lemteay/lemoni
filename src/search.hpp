@@ -119,6 +119,8 @@ struct VersusState {
     State position;
     VersusProgress versus;
     double value{};
+    // Probability of surviving all garbage drops.
+    double survival = 1;
 };
 
 class Searcher {

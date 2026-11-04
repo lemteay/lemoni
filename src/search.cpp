@@ -881,18 +881,32 @@ std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, c
         return {};
     }
 
-    // Assume the opponent's garbage lands in the worst columns for us.
+    // Enumerate possible garbage landings and assume the worst case.
     std::optional<VersusState> worst;
-    for (unsigned mask = 0; mask < (1u << width); mask++) {
+    int safe = 0, dead = 0;
+    for (std::size_t mask = 0; mask < (1u << width); mask++) {
         if (std::popcount(mask) != turn->garbage % width) {
             continue;
         }
+        safe++;
         auto outcome = engine_.finish_versus_turn(*turn, mask, timeline);
         VersusState candidate{std::move(outcome.position), std::move(outcome.versus)};
         candidate.value = versus_value(candidate, context);
-        if (!worst || candidate.value < worst->value) {
+        if (candidate.position.terminal) {
+            dead++;
+            if (!worst) {
+                worst = std::move(candidate);
+            }
+            continue;
+        }
+        if (!worst || worst->position.terminal || candidate.value < worst->value) {
             worst = std::move(candidate);
         }
+    }
+
+    worst->survival = parent.survival * double(safe - dead) / double(safe);
+    if (!worst->position.terminal) {
+        worst->value += (1 - worst->survival) * LOSS_VALUE;
     }
 
     return worst;
