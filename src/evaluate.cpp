@@ -274,7 +274,8 @@ struct ExtensionSearch {
 
                 const int total_cost = trigger.cost + cost;
                 const double available = extension_supply_probability(capacity, trigger.cost, cost);
-                const double readiness = std::clamp((params.remaining - 12.0) / (36.0 * total_cost), 0.0, 1.0);
+                const double readiness =
+                    std::clamp((params.remaining - 12.0) / (36.0 * total_cost), 0.0, 1.0);
                 const double value =
                     std::max(0.0, fired_value(chain, total_cost, depth, available, resource, params));
                 const double extra = readiness * readiness * value * value - best.value * best.value;
@@ -528,7 +529,13 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
             : 0;
     const double development = opponent.busy ? 0 : std::clamp(totals.offensive_frames / 210.4, 0.0, 1.0);
     const double built = std::clamp(double(totals.offensive_frames) / counter_window_frames, 0.0, 1.0);
-    const double counter = std::lerp(opponent.reserve, counter_margin * opponent.counter, built);
+
+    const double room =
+        totals.largest_chains >= 4 ? std::clamp((50.0 - opponent.colored) / 15.0, 0.0, 1.0) : 0.0;
+    const double typical =
+        75000 * std::clamp(double(context.frame) / 1500, 0.0, 1.0) / target_points_at(rules, context.frame);
+    const double estimate = std::lerp(counter_margin * (1 + 0.35 * room) * opponent.counter, typical, 0.5);
+    const double counter = std::lerp(opponent.reserve, estimate, built);
     const double reply = std::max({opponent.ready, opponent.reserve + growth_attack,
                                    std::lerp(opponent.reserve, opponent.developed, development), counter});
     const double net = std::max(0., attack - reply);

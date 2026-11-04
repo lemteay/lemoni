@@ -94,9 +94,14 @@ VersusSearchContext versus_context(const Searcher &ai, const GameSnapshot &o, in
 
     const bool search = read == OpponentRead::Search;
     if (search) {
-        evaluation.opponent = ai.assess_versus_opponent(
-            enemy.visible, enemy.active ? std::optional(enemy.active->colors) : std::nullopt,
-            enemy.all_clear_bonus, o.frame);
+        std::optional<Pair> pair;
+        if (enemy.active) {
+            pair = enemy.active->colors;
+        } else if (!enemy.next.empty()) {
+            // Between pieces, the next pair is the one the opponent plays immediately.
+            pair = enemy.next.front();
+        }
+        evaluation.opponent = ai.assess_versus_opponent(enemy.visible, pair, enemy.all_clear_bonus, o.frame);
     }
     evaluation.opponent.busy = bool(threat);
 
