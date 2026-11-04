@@ -164,12 +164,8 @@ bool use_solo_counter(const GameSnapshot &o, const AttackThreat &threat, int pla
 
     constexpr std::int64_t min_garbage = 36;
     const auto &me = o.player(player);
-    const auto &opponent = o.player(opponent_of(player));
     const auto pending = me.incoming - me.confirmed;
-    Potential opponent_potential;
-    if (opponent.pending_board.has_value()) {
-        opponent_potential = chain_potential(*opponent.pending_board, o.rules);
-    }
+    Potential opponent_potential = chain_potential(threat.chain.final, o.rules);
 
     return (threat.chain.minimum + pending >= min_garbage) && opponent_potential.value < 7.233;
 }
