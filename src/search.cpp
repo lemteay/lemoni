@@ -596,8 +596,9 @@ template <class Context> class ScenarioSearcher {
                 context_.urgent ? 0.0 : std::clamp((effective_remaining - horizon_frames) / 153.0, 0.0, 1.0);
         }
 
-        // Score each root as the mean of the ranking rule over the recorded rollouts.
-        const double count = double(recorded.size());
+        // Score each root as the mean of the ranking rule over the recorded rollouts. Sum before dividing so
+        // rollouts that all lose keep exactly LOSS_VALUE.
+        const double count = std::max(1.0, double(recorded.size()));
         std::vector<double> best_rollout_rank(result.candidates.size(),
                                               -std::numeric_limits<double>::infinity());
         std::vector<std::size_t> best_path(result.candidates.size(), no_step);
@@ -609,9 +610,9 @@ template <class Context> class ScenarioSearcher {
                 const double score = double(root.score);
                 const double value = root.value;
                 const double rank = Solo ? solo_rank(score, value, horizon_margin) : value;
-                candidate.fire += score / count;
-                candidate.eval += value / count;
-                candidate.rank += rank / count;
+                candidate.fire += score;
+                candidate.eval += value;
+                candidate.rank += rank;
                 ties[r] += value;
                 if (rank > best_rollout_rank[r]) {
                     best_rollout_rank[r] = rank;
@@ -622,7 +623,11 @@ template <class Context> class ScenarioSearcher {
             }
         }
         for (std::size_t r = 0; r < result.candidates.size(); r++) {
-            result.candidates[r].sequence = sequence(best_path[r]);
+            auto &candidate = result.candidates[r];
+            candidate.fire /= count;
+            candidate.eval /= count;
+            candidate.rank /= count;
+            candidate.sequence = sequence(best_path[r]);
         }
         result.rollout_depth = progress.min_depth - result.completed_depth;
         result.rollout_samples = recorded.size();
