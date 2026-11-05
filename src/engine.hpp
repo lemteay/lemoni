@@ -42,7 +42,7 @@ struct IncomingAttack {
 struct VersusTotals {
     std::int64_t sent{}, cancelled{}, received{}, enemy_pending{};
     int cleared{}, garbage_cleared{}, fires{}, largest_chains{}, offensive_frames{};
-    bool all_clear_bonus{};
+    bool all_clear_bonus{}, all_clear_found{};
 };
 
 struct VersusProgress {

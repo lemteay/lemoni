@@ -596,9 +596,11 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
         opponent.busy ? 0.0 : std::clamp(double(state.frames) / counter_window_frames, 0.0, 1.0);
     const double opp_garbage =
         std::max(opponent.ready, std::lerp(opponent.developed, counter_margin * opponent.counter, ac_built));
+
     const double time_factor = std::clamp(1.0 - (double(state.frames) - 134.5) / 223.0, 0.0, 1.0);
     const double advantage_factor = std::clamp((own_garbage + 16.85 - opp_garbage) / 30.54, 0.0, 1.0);
-    const double ac_bonus = totals.all_clear_bonus ? 743.4 + 2453 * time_factor * advantage_factor : 0.0;
+    const double ac_value = totals.all_clear_found ? 1.0 : time_factor * advantage_factor;
+    const double ac_bonus = totals.all_clear_bonus ? 743.4 + 2453 * ac_value : 0.0;
 
     return terms.value.potential + shape + offense + defense - 20.46 * totals.cleared +
            versus_garbage_clear_bonus * totals.garbage_cleared - readiness - 27.01 * context.split_frames -

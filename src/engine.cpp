@@ -195,6 +195,7 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
         if (!step) {
             points += progress.totals.all_clear_bonus ? rules.all_clear_points : 0;
             progress.totals.all_clear_bonus = false;
+            progress.totals.all_clear_found = false;
             if (!progress.first_fire) {
                 progress.first_fire = frame;
             }
@@ -223,6 +224,7 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
     }
     if (chain.all_clear) {
         progress.totals.all_clear_bonus = true;
+        progress.totals.all_clear_found = true;
     }
 
     const auto ready =
