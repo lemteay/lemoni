@@ -112,7 +112,7 @@ Move resolve_board_move(Board &board, const RuleConfig &rules, Placement placeme
         chain = resolve(board, nullptr, &falls);
         animation +=
             std::int64_t(chain.chains) * (t.clear_start_frames + t.vanish_frames + t.clear_wait_frames);
-        for (int i = 0; i < falls.falling_chains; i++) {
+        for (int i = 0; i < chain.chains; i++) {
             animation += chain_fall_frames(rules, falls.falls[i].distance, falls.falls[i].colored_distance);
         }
     }
@@ -159,21 +159,18 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
                                                        const Move &move, Pair pair,
                                                        const VersusTimeline &context) const {
     const auto &rules = rules_;
-    std::optional<ChainTrace> trace;
+    ChainTiming timing;
     ChainResult chain;
-    bool all_clear = false;
 
     if (move.score) {
-        trace.emplace();
         Board landed(parent.board);
         if (!place(landed, pair, move.placement)) {
             return {};
         }
-        chain = resolve(landed, &*trace);
-        all_clear = chain.chains && landed.all_clear();
+        chain = resolve(landed, nullptr, &timing);
     }
 
-    const int steps = trace ? trace->size : 0;
+    const int steps = chain.chains;
     VersusTurn next{parent, previous};
     auto &position = next.position;
     auto &progress = next.versus;
@@ -194,7 +191,7 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
                  rules.timing.clear_start_frames + rules.timing.attack_delay_frames;
     for (int step = 0; step < steps; step++) {
         enemy_until(progress, frame - 1, context);
-        auto points = std::int64_t(trace->steps[step].score);
+        auto points = std::int64_t(timing.scores[step]);
         if (!step) {
             points += progress.totals.all_clear_bonus ? rules.all_clear_points : 0;
             progress.totals.all_clear_bonus = false;
@@ -212,9 +209,9 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
         progress.unconverted_points = int(points % target);
         exchange_at(progress, attack, frame, context);
 
-        const auto &drop = trace->steps[step].drop;
+        const auto &fall = timing.falls[step];
         frame += rules.timing.vanish_frames + rules.timing.clear_wait_frames +
-                 chain_fall_frames(rules, drop.max_distance, drop.colored_distance);
+                 chain_fall_frames(rules, fall.distance, fall.colored_distance);
         if (step + 1 < steps) {
             frame += rules.timing.clear_start_frames;
         }
@@ -224,7 +221,7 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
         progress.totals.offensive_frames =
             int(position.frames - std::min<std::int64_t>(*progress.first_fire, 60));
     }
-    if (all_clear) {
+    if (chain.all_clear) {
         progress.totals.all_clear_bonus = true;
     }
 

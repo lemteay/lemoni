@@ -81,7 +81,7 @@ class SearchLimits {
 
     bool timed() const { return budget_.deadline != Clock::time_point::max(); }
 
-    bool interrupted(std::uint64_t nodes) const { return nodes >= node_limit_ || budget_.interrupted(); }
+    bool interrupted(std::uint64_t nodes) const;
 
     // Records the elapsed time and why the search stopped, if it did.
     Result finish(Result) const;
@@ -90,6 +90,8 @@ class SearchLimits {
     Clock::time_point began_;
     SearchBudget budget_;
     std::uint64_t node_limit_;
+    mutable std::uint64_t next_clock_check_{};
+    mutable bool expired_{};
 };
 
 // Return only reachable, surviving moves, with resolved boards. Depth zero is the current pair.
@@ -138,7 +140,7 @@ class Searcher {
     double evaluate_versus(const State &, const VersusContext & = {}) const;
     VersusState initial_versus(const State &, const VersusSearchContext &) const;
     std::optional<VersusState> advance_versus(const VersusState &, const Move &, Pair,
-                                              const VersusSearchContext &, const SearchBudget & = {}) const;
+                                              const VersusSearchContext &) const;
 
   private:
     Engine engine_;

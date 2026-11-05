@@ -42,9 +42,10 @@ struct ChainFall {
     bool operator==(const ChainFall &) const = default;
 };
 
+// Indexed by chain step; steps without a fall keep zero distances.
 struct ChainTiming {
     std::array<ChainFall, max_chains> falls{};
-    int falling_chains{};
+    std::array<int, max_chains> scores{};
 };
 
 struct Step1State {

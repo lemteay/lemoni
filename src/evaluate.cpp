@@ -165,7 +165,8 @@ struct ExtensionSearch {
     const Board &original;
     const std::array<int, width> &heights;
     const std::array<std::array<std::uint8_t, 6>, width> &primary_cost;
-    const std::array<bool, width> &reachable;
+    // Bit x is column x.
+    unsigned reachable;
     const Potential &best;
     int top;
     int capacity;
@@ -193,35 +194,30 @@ struct ExtensionSearch {
         Board step1_board;
         Step1State step1_info;
         std::array<int, width> step1_heights{};
-        std::array<unsigned, 6> single_columns;
-        unsigned single_any = 0;
         for (int c = 1; c <= 4; c++) {
-            single_columns[c] = after.single_cell_columns(Cell(c));
-            single_any |= c == trigger.color ? 0 : single_columns[c];
-        }
-
-        for (int x = 0; x < width; x++) {
-            const int partner_height = heights[x] + (x == trigger.x ? trigger.cost : 0);
-            if (!reachable[x] || (max_cost == 1 && !(single_any >> x & 1))) {
+            if (c == trigger.color) {
                 continue;
             }
 
-            for (int c = 1; c <= 4; c++) {
-                if (c == trigger.color) {
-                    continue;
-                }
-
+            const unsigned single_columns = after.single_cell_columns(Cell(c));
+            // A one-cell partner can only go where a single cell completes a group.
+            const unsigned candidates = max_cost == 1 ? single_columns : (1u << width) - 1;
+            for (unsigned columns = reachable & candidates; columns; columns &= columns - 1) {
+                const int x = std::countr_zero(columns);
+                const int partner_height = heights[x] + (x == trigger.x ? trigger.cost : 0);
                 int limit = std::min(x == trigger.x ? 1 : max_cost, visible_rows - partner_height);
                 if (x != trigger.x && primary_cost[x][c]) {
                     limit = std::min(limit, int(primary_cost[x][c]) - 1);
                 }
-                if (limit <= 0 || (limit == 1 && !(single_columns[c] >> x & 1))) {
+                if (limit <= 0 || (limit == 1 && !(single_columns >> x & 1))) {
                     continue;
                 }
 
                 int cost = 0;
                 ChainResult chain;
-                if (trigger.chains == 1 && x != trigger.x) {
+                // After a one-chain trigger, a partner that stays out of the first clear lands on `after`.
+                if (trigger.chains == 1 &&
+                    (x != trigger.x || !original.needed(x, partner_height, Cell(c), 1))) {
                     int support = 0;
                     Mask reached{};
                     cost = after.needed(x, tail_heights[x], Cell(c), limit, &support, &reached);
@@ -299,9 +295,11 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
     }
 
     int capacity = 0;
+    unsigned reachable_columns = 0;
     for (int x = 0; x < width; x++) {
         if (reachable[x]) {
             capacity += std::max(0, visible_rows - heights[x]);
+            reachable_columns |= 1u << x;
         }
     }
     capacity = std::min(capacity, 2 * std::max(0, (params.remaining - 12) / 36));
@@ -385,7 +383,7 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
             .original = original,
             .heights = heights,
             .primary_cost = primary_cost,
-            .reachable = reachable,
+            .reachable = reachable_columns,
             .best = best,
             .top = top,
             .capacity = capacity,
@@ -402,8 +400,11 @@ Potential evaluate(const Board &original, const std::array<int, width> &heights,
 
         if (single_triggers && best.chains <= 2) {
             for (int i = 0; i < single_trigger_count; i++) {
-                best.growth = std::max(
-                    best.growth, eval_trigger((*single_triggers)[i].trigger, (*single_triggers)[i].after));
+                const auto &[trigger, after] = (*single_triggers)[i];
+                // The best trigger was already searched.
+                if (trigger.x != best_x || trigger.color != best_color) {
+                    best.growth = std::max(best.growth, eval_trigger(trigger, after));
+                }
             }
         }
     }

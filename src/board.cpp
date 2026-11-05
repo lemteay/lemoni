@@ -364,11 +364,12 @@ inline CompactChanges compact_planes(std::array<Mask, 5> &planes, const Mask &oc
         return changed;
     }
 
-    for (int x = 0; x < width; x++) {
+    // Bit x is set when column x has a hole.
+    const unsigned columns =
+        _pext_u32(~unsigned(movemask_epi8(_mm_cmpeq_epi16(holes, _mm_setzero_si128()))), 0x555);
+    for (unsigned rest = columns; rest; rest &= rest - 1) {
+        const int x = std::countr_zero(rest);
         const unsigned survivors = occupied_columns.col[x] & 0x1fff;
-        if ((survivors & (survivors + 1)) == 0) {
-            continue;
-        }
 
         if constexpr (Timed) {
             changed.max_distance =
@@ -820,7 +821,7 @@ ChainResult BitBoard::resolve_chain(unsigned initial_colors, int first_changed_r
 }
 
 ChainResult BitBoard::resolve_chain(ChainTiming &timing) {
-    timing.falling_chains = 0;
+    timing = {};
     return resolve_chain_impl<true>(0x0f, 0, &timing);
 }
 
@@ -840,7 +841,11 @@ ChainResult BitBoard::resolve_chain_impl(unsigned initial_colors, int first_chan
         }
 
         result.chains++;
-        result.score += chain_score(result.chains, clear.count, clear.colors, clear.bonus);
+        const int score = chain_score(result.chains, clear.count, clear.colors, clear.bonus);
+        result.score += score;
+        if constexpr (Timed) {
+            timing->scores[result.chains - 1] = score;
+        }
         result.four_cell_score += chain_score(result.chains, 4 * clear.groups, clear.colors, 0);
         result.colored_removed += clear.count;
         result.garbage_removed += clear.garbage_count;
@@ -865,10 +870,7 @@ ChainResult BitBoard::resolve_chain_impl(unsigned initial_colors, int first_chan
 
         const auto changed = compact_planes<true, Timed>(planes_, store(occupied_planes));
         if constexpr (Timed) {
-            if (changed.max_distance) {
-                timing->falls[timing->falling_chains] = {changed.max_distance, changed.colored_distance};
-                timing->falling_chains++;
-            }
+            timing->falls[result.chains - 1] = {changed.max_distance, changed.colored_distance};
         }
 
         if (!changed.colors) {

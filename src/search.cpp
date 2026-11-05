@@ -23,6 +23,15 @@ double solo_rank(double score, double value, double horizon_margin) {
 
 inline constexpr std::size_t no_step = std::numeric_limits<std::size_t>::max();
 
+// Gosper's hack.
+unsigned enumaerate_bits(unsigned mask) {
+    if (!mask) {
+        return ~0u;
+    }
+    const unsigned ripple = mask + (mask & -mask);
+    return ripple | (((mask ^ ripple) >> 2) >> std::countr_zero(mask));
+}
+
 struct PrefixStep {
     Placement placement;
     std::size_t parent = no_step;
@@ -281,7 +290,7 @@ template <class Context> class ScenarioSearcher {
             // Clamp to zero so expired remaining time acts as an immediate deadline rather than unlimited.
             return ai_.engine().advance_position(parent, move, std::max(0, context_.remaining_frames));
         } else {
-            return ai_.advance_versus(parent, move, pair, context_, limits_.budget());
+            return ai_.advance_versus(parent, move, pair, context_);
         }
     }
 
@@ -818,6 +827,18 @@ SearchLimits::SearchLimits(const SearchOptions &options, const SearchBudget &bud
     }
 }
 
+bool SearchLimits::interrupted(std::uint64_t nodes) const {
+    if (nodes >= node_limit_ || budget_.stop.stop_requested()) {
+        return true;
+    }
+    // Reading the clock on every check took a few percent of the search, so read it every few nodes.
+    if (timed() && !expired_ && nodes >= next_clock_check_) {
+        next_clock_check_ = nodes + 16;
+        expired_ = Clock::now() >= budget_.deadline;
+    }
+    return expired_;
+}
+
 Result SearchLimits::finish(Result result) const {
     result.cancelled = budget_.stop.stop_requested();
     result.budget_exhausted = result.nodes >= node_limit_ || (timed() && Clock::now() >= budget_.deadline);
@@ -874,25 +895,18 @@ VersusState Searcher::initial_versus(const State &initial, const VersusSearchCon
 }
 
 std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, const Move &move, Pair pair,
-                                                    const VersusSearchContext &context,
-                                                    const SearchBudget &budget) const {
-    if (budget.interrupted()) {
-        return {};
-    }
-
+                                                    const VersusSearchContext &context) const {
     const auto timeline = context.timeline();
     auto turn = engine_.simulate_versus_turn(parent.position, parent.versus, move, pair, timeline);
-    if (!turn || budget.interrupted()) {
+    if (!turn) {
         return {};
     }
 
     // Enumerate possible garbage landings and assume the worst case.
     std::optional<VersusState> worst;
     int safe = 0, dead = 0;
-    for (std::size_t mask = 0; mask < (1u << width); mask++) {
-        if (std::popcount(mask) != turn->garbage % width) {
-            continue;
-        }
+    const int tail = turn->garbage % width;
+    for (unsigned mask = (1u << tail) - 1; mask < (1u << width); mask = enumaerate_bits(mask)) {
         safe++;
         auto outcome = engine_.finish_versus_turn(*turn, mask, timeline);
         VersusState candidate{std::move(outcome.position), std::move(outcome.versus)};
