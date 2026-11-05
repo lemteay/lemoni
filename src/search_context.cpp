@@ -162,12 +162,12 @@ bool use_solo_counter(const GameSnapshot &o, const AttackThreat &threat, int pla
         return false;
     }
 
-    constexpr std::int64_t min_garbage = 36;
+    constexpr std::int64_t min_garbage = 42;
     const auto &me = o.player(player);
     const auto pending = me.incoming - me.confirmed;
     Potential opponent_potential = chain_potential(threat.chain.final, o.rules);
 
-    return (threat.chain.minimum + pending >= min_garbage) && opponent_potential.value < 7.233;
+    return (threat.chain.minimum + pending >= min_garbage) && opponent_potential.value < 8.07;
 }
 
 StrategyInput strategy_input(const GameSnapshot &o, int player) {

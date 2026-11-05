@@ -913,10 +913,10 @@ std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, c
 }
 
 double Searcher::versus_counter(const BoardData &board, std::span<const Pair> pairs) const {
-    const Searcher counter(engine_.rules(), {.beam_width = 10, .max_depth = 15, .node_limit = 4458});
+    const Searcher counter(engine_.rules(), {.beam_width = 9, .max_depth = 12, .node_limit = 4451});
     const Movegen moves{.rules = engine_.rules()};
     const auto result = search_solo_scenarios(counter, {.board = board}, pairs, spawn_moves(moves),
-                                              {.budget_frames = 879, .remaining_frames = 881}, 1);
+                                              {.budget_frames = 893, .remaining_frames = 950}, 1);
     double best = 0;
     for (const auto &candidate : result.candidates) {
         best = std::max(best, candidate.fire);

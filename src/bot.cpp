@@ -235,7 +235,8 @@ PlanResult Bot::search(const PlanRequest &source, const SearchBudget &budget) co
          .search_frames = options_.search_max,
          .node_limit = options_.node_limit,
          .scenario_start_width = source.solo ? defaults.scenario_start_width : options_.vs_start_width,
-         .scenario_prefix_width = source.solo ? defaults.scenario_prefix_width : options_.vs_prefix_width});
+         .scenario_prefix_width = source.solo ? defaults.scenario_prefix_width : options_.vs_prefix_width,
+         .max_rollout_samples = source.solo ? defaults.max_rollout_samples : options_.vs_max_rollouts});
 
     std::vector pairs{me.active->colors};
     const auto next = std::span<const Pair>(me.next).first(std::min(options_.next, me.next.size()));

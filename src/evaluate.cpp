@@ -418,31 +418,31 @@ Potential chain_potential(const Board &board, const RuleConfig &rules, const Pot
 }
 
 const BoardWeights versus_weights{
-    .connections = 71.44,
-    .roughness = -55.75,
-    .high_risk = -5.784,
-    .singletons = -49.62,
-    .flexibility = -105.9,
-    .vertical = 48.37,
-    .ignition_height = 0.06919,
-    .development = 0.2903,
-    .cost = 0.2514,
-    .safety = 0.5836,
-    .edge = 19.72,
-    .growth = 0.7813,
-    .clear_penalties = {0.5925, 0.0006891},
-    .all_clear_bonus = 2.83,
-    .extension = 10.22,
-    .potential = 22.92,
+    .connections = 76.45,
+    .roughness = -57.4,
+    .high_risk = -8.977,
+    .singletons = -47.21,
+    .flexibility = -120.2,
+    .vertical = 40.52,
+    .ignition_height = 0.06597,
+    .development = 0.253,
+    .cost = 0.2798,
+    .safety = 0.5173,
+    .edge = 21.84,
+    .growth = 0.7915,
+    .clear_penalties = {0.607, 0.01445},
+    .all_clear_bonus = 2.901,
+    .extension = 9.222,
+    .potential = 28.71,
 };
 
 namespace {
-constexpr double versus_safety = 0.6375;
-constexpr double versus_garbage_clear_bonus = 16.88;
-constexpr double versus_opponent_development = 0.2322;
-constexpr double versus_opponent_cost = 0.4163;
+constexpr double versus_safety = 0.6502;
+constexpr double versus_garbage_clear_bonus = 18.78;
+constexpr double versus_opponent_development = 0.2927;
+constexpr double versus_opponent_cost = 0.2853;
 // Frames after our first fire by which the opponent is assumed to have built its counter.
-constexpr double counter_window_frames = 672.3;
+constexpr double counter_window_frames = 838.7;
 } // namespace
 
 VersusOpponent Searcher::assess_versus_opponent(const BoardData &data, std::optional<Pair> pair,
@@ -458,7 +458,7 @@ VersusOpponent Searcher::assess_versus_opponent(const BoardData &data, std::opti
                                             .development_bonus = versus_opponent_development,
                                             .cost_penalty = versus_opponent_cost,
                                             .probe_growth = true,
-                                            .growth_extension = 1.359});
+                                            .growth_extension = 1.339});
     const double target = target_points_at(rules, frame);
     const double ac_points = all_clear_bonus ? double(rules.all_clear_points) : 0.0;
 
@@ -469,9 +469,9 @@ VersusOpponent Searcher::assess_versus_opponent(const BoardData &data, std::opti
     result.reserve = (double(potential.score) + (potential.chains > 0 ? ac_points : 0.0)) / target;
 
     const double raw_developed =
-        std::max(double(potential.score), 428.7 * (potential.value * potential.value + potential.growth));
+        std::max(double(potential.score), 366.6 * (potential.value * potential.value + potential.growth));
     result.developed =
-        (raw_developed + (all_clear_bonus ? ac_points + (raw_developed > 0 ? 0.0 : 46.57) : 0.0)) / target;
+        (raw_developed + (all_clear_bonus ? ac_points + (raw_developed > 0 ? 0.0 : 48.98) : 0.0)) / target;
     result.initial_value = potential.value;
 
     if (pair) {
@@ -511,15 +511,15 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
         versus_terms_.get(state.board, [&] { return versus_board_.terms(state.board, 1800, 0); });
     const auto &board = terms.features;
     const auto &potential = terms.potential;
-    const double shape = terms.value.shaping + 6.641 * board.shape.occupied -
-                         15.24 * board.shape.center_risk - board.garbage * (6.641 + 61.13);
+    const double shape = terms.value.shaping + 4.828 * board.shape.occupied - 15.7 * board.shape.center_risk -
+                         board.garbage * (4.828 + 55.27);
     const double latent = terms.value.potential / versus_weights.potential;
 
     const auto &opponent = context.opponent;
     const auto &totals = context.totals;
     const double attack = double(std::min(totals.sent, totals.enemy_pending));
-    const int growth = opponent.busy ? 0 : std::clamp(int(totals.offensive_frames / 160.6), 0, 3);
-    const int supplied_chains = (opponent.colored + 2 * int(totals.offensive_frames / 46.64)) / 4;
+    const int growth = opponent.busy ? 0 : std::clamp(int(totals.offensive_frames / 180.0), 0, 3);
+    const int supplied_chains = (opponent.colored + 2 * int(totals.offensive_frames / 47.14)) / 4;
     const int grown_chains =
         std::min({max_chains, opponent.chains + growth, std::max(opponent.chains, supplied_chains)});
     const double growth_attack =
@@ -527,41 +527,42 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
             ? double(efficient_score(grown_chains) - efficient_score(opponent.chains)) /
                   target_points_at(rules, context.frame + state.frames)
             : 0;
-    const double development = opponent.busy ? 0 : std::clamp(totals.offensive_frames / 210.4, 0.0, 1.0);
+    const double development = opponent.busy ? 0 : std::clamp(totals.offensive_frames / 246.8, 0.0, 1.0);
     const double built = std::clamp(double(totals.offensive_frames) / counter_window_frames, 0.0, 1.0);
 
     const double room =
-        totals.largest_chains >= 4 ? std::clamp((50.0 - opponent.colored) / 15.0, 0.0, 1.0) : 0.0;
+        totals.largest_chains >= 4 ? std::clamp((51.59 - opponent.colored) / 13.68, 0.0, 1.0) : 0.0;
     const double typical =
-        75000 * std::clamp(double(context.frame) / 1500, 0.0, 1.0) / target_points_at(rules, context.frame);
-    const double estimate = std::lerp(counter_margin * (1 + 0.35 * room) * opponent.counter, typical, 0.5);
+        68180 * std::clamp(double(context.frame) / 1275, 0.0, 1.0) / target_points_at(rules, context.frame);
+    const double estimate =
+        std::lerp(counter_margin * (1 + 0.2485 * room) * opponent.counter, typical, 0.3422);
     const double counter = std::lerp(opponent.reserve, estimate, built);
     const double reply = std::max({opponent.ready, opponent.reserve + growth_attack,
                                    std::lerp(opponent.reserve, opponent.developed, development), counter});
     const double net = std::max(0., attack - reply);
-    double offense = 5.399 * std::min(attack, reply) + 9.898 * net;
+    double offense = 7.071 * std::min(attack, reply) + 9.834 * net;
     const double capacity = width * std::max(1, visible_rows - opponent.center);
-    const double margin = opponent.center >= 10 && !opponent.chains ? 0 : 20.64;
+    const double margin = opponent.center >= 10 && !opponent.chains ? 0 : 15.74;
     if (net > capacity + margin) {
-        offense += 25580 + 41.36 * (net - capacity);
+        offense += 30010 + 37.11 * (net - capacity);
     } else if (!opponent.chains && opponent.center >= 10) {
         const double lethal_chance = std::clamp(net / width - (visible_rows - opponent.center - 1), 0.0, 1.0);
-        offense += 10170 * lethal_chance;
+        offense += 11290 * lethal_chance;
     }
 
-    if (totals.fires && totals.largest_chains <= 3 && attack >= 14.61 && net >= 8.22) {
-        const double crush = std::clamp((net - 11.4) / 10.74, 0.0, 2.913);
-        offense += 2764 * crush;
+    if (totals.fires && totals.largest_chains <= 3 && attack >= 11.3 && net >= 7.423) {
+        const double crush = std::clamp((net - 13.27) / 13.66, 0.0, 3.467);
+        offense += 3283 * crush;
     }
-    if (totals.fires && totals.largest_chains <= 3 && opponent.initial_value >= 4.503 &&
-        latent >= 0.7232 * opponent.initial_value && attack > opponent.ready + 3.647) {
-        const double pressure = std::min(19.01, attack - opponent.ready);
-        offense += 307 * std::min(1.0, pressure / 11.37) + pressure * (8.802 + opponent.center * 4.578);
+    if (totals.fires && totals.largest_chains <= 3 && opponent.initial_value >= 4.082 &&
+        latent >= 0.656 * opponent.initial_value && attack > opponent.ready + 4.103) {
+        const double pressure = std::min(15.0, attack - opponent.ready);
+        offense += 259.6 * std::min(1.0, pressure / 12.3) + pressure * (13.91 + opponent.center * 4.647);
     }
     if (totals.largest_chains >= 4 && attack > 0 && !opponent.busy) {
         const double remaining =
             double(potential.score) / target_points_at(rules, context.frame + state.frames);
-        offense -= 1.642 * std::max(0.0, reply - attack - remaining);
+        offense -= 1.31 * std::max(0.0, reply - attack - remaining);
     }
     // A quick attack the opponent cannot offset at once forces its main chain, which our remaining
     // chain can then outgun. On a crowded board the garbage also leaves it little room.
@@ -569,24 +570,24 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
         const double remaining =
             double(potential.score) / target_points_at(rules, context.frame + state.frames);
         const double edge = remaining - std::max(0.0, reply - attack);
-        const double crowded = std::clamp((opponent.colored - 11.99) / 30.65, 0.0, 1.0);
-        offense += (123.1 * std::clamp(edge / 21.26, 0.0, 1.0) + 100 * crowded) * std::min(attack, 22.81);
+        const double crowded = std::clamp((opponent.colored - 9.431) / 31.73, 0.0, 1.0);
+        offense += (87.72 * std::clamp(edge / 12.35, 0.0, 1.0) + 138.4 * crowded) * std::min(attack, 23.9);
     }
 
     const double expected =
         double(context.incoming + std::max<std::int64_t>(0, context.future_incoming - totals.enemy_pending));
     const double ac_threat = !opponent.busy && opponent.chains <= 2
-                                 ? std::max(opponent.ready >= 21.63 ? opponent.ready : 0.0,
-                                            opponent.reserve >= 28.59 ? 0.8654 * opponent.reserve : 0.0)
+                                 ? std::max(opponent.ready >= 19.43 ? opponent.ready : 0.0,
+                                            opponent.reserve >= 34.7 ? 0.9079 * opponent.reserve : 0.0)
                                  : 0.0;
     const double own_ready = double(potential.score) / target_points_at(rules, context.frame);
-    const double defense = 10.16 * totals.cancelled - 43.91 * totals.received - 0.1304 * context.incoming -
-                           0.3756 * std::max(0.0, expected - own_ready) -
-                           1.504 * std::max(0.0, ac_threat - own_ready - double(totals.sent));
+    const double defense = 15.65 * totals.cancelled - 32.5 * totals.received - 0.08485 * context.incoming -
+                           0.7071 * std::max(0.0, expected - own_ready) -
+                           1.8 * std::max(0.0, ac_threat - own_ready - double(totals.sent));
     const double danger = std::max({expected, board.center >= 11 ? opponent.ready : 0.0, ac_threat});
     const int extra_cost = std::max(0, potential.cost - 1);
-    const double readiness = std::clamp((danger - 4.037) / 4.352, 0.0, 2.0) *
-                             (71.89 + 11.97 * std::max(0.0, board.center - 3.052)) * extra_cost * extra_cost;
+    const double readiness = std::clamp((danger - 4.058) / 7.076, 0.0, 2.0) *
+                             (85.23 + 10.5 * std::max(0.0, board.center - 3.474)) * extra_cost * extra_cost;
 
     const double target = target_points_at(rules, context.frame + state.frames);
     const double own_garbage = double(potential.score + rules.all_clear_points) / target;
@@ -594,13 +595,13 @@ double Searcher::evaluate_versus(const State &state, const VersusContext &contex
         opponent.busy ? 0.0 : std::clamp(double(state.frames) / counter_window_frames, 0.0, 1.0);
     const double opp_garbage =
         std::max(opponent.ready, std::lerp(opponent.developed, counter_margin * opponent.counter, ac_built));
-    const double time_factor = std::clamp(1.0 - (double(state.frames) - 131.5) / 244.6, 0.0, 1.0);
-    const double advantage_factor = std::clamp((own_garbage + 15.46 - opp_garbage) / 30.5, 0.0, 1.0);
-    const double ac_bonus = totals.all_clear_bonus ? 916.7 + 2877 * time_factor * advantage_factor : 0.0;
+    const double time_factor = std::clamp(1.0 - (double(state.frames) - 134.5) / 223.0, 0.0, 1.0);
+    const double advantage_factor = std::clamp((own_garbage + 16.85 - opp_garbage) / 30.54, 0.0, 1.0);
+    const double ac_bonus = totals.all_clear_bonus ? 743.4 + 2453 * time_factor * advantage_factor : 0.0;
 
-    return terms.value.potential + shape + offense + defense - 15.17 * totals.cleared +
-           versus_garbage_clear_bonus * totals.garbage_cleared - readiness - 27.08 * context.split_frames -
-           0.3132 * state.frames + ac_bonus;
+    return terms.value.potential + shape + offense + defense - 20.46 * totals.cleared +
+           versus_garbage_clear_bonus * totals.garbage_cleared - readiness - 27.01 * context.split_frames -
+           0.4324 * state.frames + ac_bonus;
 }
 
 SoloWeights solo_weights(int budget_frames) {
