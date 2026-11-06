@@ -21,6 +21,15 @@ class GridBoard {
         return {height(0), height(1), height(2), height(3), height(4), height(5)};
     }
 
+    double height_average() const {
+        const auto h = heights();
+        int sum = 0;
+        for (int x = 0; x < width; x++) {
+            sum += h[x];
+        }
+        return double(sum) / width;
+    }
+
     bool all_clear() const;
     ClearInfo find_clear() const;
     void erase(const ClearInfo &info);
@@ -111,6 +120,7 @@ class BitBoard {
     }
 
     std::array<int, width> heights() const;
+    double height_average() const;
     std::array<std::uint16_t, width> occupied_cols() const;
 
     int colored_count() const {

@@ -901,6 +901,18 @@ std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, c
     if (!turn) {
         return {};
     }
+    if (turn->chains > 0) {
+        auto &totals = turn->versus.totals;
+        totals.longest_fire_frames = std::max(totals.longest_fire_frames, turn->fire_frames);
+        if (turn->fire_frames < 420) {
+            totals.simultaneous_points += move.score - efficient_score(turn->chains);
+        }
+        if (turn->fire_frames >= 170 && turn->fire_frames < 420) {
+            totals.reaction_frames += turn->fire_frames;
+        }
+        totals.offensive_frames =
+            int(turn->position.frames - std::min<std::int64_t>(*turn->versus.first_fire, 60));
+    }
 
     // Enumerate possible garbage landings and assume the worst case.
     std::optional<VersusState> worst;

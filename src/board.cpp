@@ -514,6 +514,15 @@ std::array<int, width> BitBoard::heights() const {
             std::bit_width(unsigned(cols[4] & 0x1fff)), std::bit_width(unsigned(cols[5] & 0x1fff))};
 }
 
+double BitBoard::height_average() const {
+    auto v = _mm_and_si128(combine_planes(planes_), row_mask(0x1fff));
+    v = _mm_or_si128(v, _mm_srli_epi16(v, 1));
+    v = _mm_or_si128(v, _mm_srli_epi16(v, 2));
+    v = _mm_or_si128(v, _mm_srli_epi16(v, 4));
+    v = _mm_or_si128(v, _mm_srli_epi16(v, 8));
+    return double(popcount128(v)) / width;
+}
+
 bool BitBoard::all_clear() const {
     return _mm_testz_si128(combine_planes(planes_), row_mask(0x1fff));
 }

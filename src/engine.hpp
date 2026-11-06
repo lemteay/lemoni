@@ -41,8 +41,10 @@ struct IncomingAttack {
 // Running totals that the versus simulation updates and the evaluation reads.
 struct VersusTotals {
     std::int64_t sent{}, cancelled{}, received{}, enemy_pending{};
-    int cleared{}, garbage_cleared{}, fires{}, largest_chains{}, offensive_frames{};
+    int cleared{}, garbage_cleared{}, fires{}, longest_fire_frames{}, offensive_frames{};
     bool all_clear_bonus{}, all_clear_found{};
+    std::int64_t simultaneous_points{};
+    std::int64_t reaction_frames{};
 };
 
 struct VersusProgress {
@@ -68,6 +70,8 @@ struct VersusTurn {
     State position;
     VersusProgress versus;
     int garbage{};
+    int chains{};
+    int fire_frames{};
 };
 
 enum class ResolutionTiming { Exact, Compact };

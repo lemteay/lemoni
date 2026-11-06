@@ -185,10 +185,10 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
     progress.totals.cleared += chain.colored_removed;
     progress.totals.garbage_cleared += chain.garbage_removed;
     progress.totals.fires += chain.chains > 0;
-    progress.totals.largest_chains = std::max(progress.totals.largest_chains, chain.chains);
 
     auto frame = parent.frames + std::max<std::int64_t>(0, move.ignition_frames - 1) +
                  rules.timing.clear_start_frames + rules.timing.attack_delay_frames;
+    const auto ignition = frame;
     for (int step = 0; step < steps; step++) {
         enemy_until(progress, frame - 1, context);
         auto points = std::int64_t(timing.scores[step]);
@@ -218,10 +218,6 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
         }
     }
 
-    if (steps > 0) {
-        progress.totals.offensive_frames =
-            int(position.frames - std::min<std::int64_t>(*progress.first_fire, 60));
-    }
     if (chain.all_clear) {
         progress.totals.all_clear_bonus = true;
         progress.totals.all_clear_found = true;
@@ -236,6 +232,8 @@ std::optional<VersusTurn> Engine::simulate_versus_turn(const State &parent, cons
     progress.confirmed -= count;
     progress.totals.received += count;
     next.garbage = count;
+    next.chains = steps;
+    next.fire_frames = int(frame - ignition);
 
     return next;
 }

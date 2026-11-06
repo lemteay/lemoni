@@ -12,7 +12,7 @@ inline constexpr double LOSS_VALUE = -1e12;
 struct VersusOpponent {
     bool busy{};
     int center{}, chains{}, colored{};
-    double ready{}, reserve{}, developed{}, initial_value{};
+    double ready{}, reserve{}, developed{}, initial_value{}, height_average{};
     // Best attack the opponent can build and fire while our chain resolves.
     double counter{};
 };
