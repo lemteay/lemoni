@@ -904,10 +904,10 @@ std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, c
     if (turn->chains > 0) {
         auto &totals = turn->versus.totals;
         totals.longest_fire_frames = std::max(totals.longest_fire_frames, turn->fire_frames);
-        if (turn->fire_frames < 420) {
+        if (turn->fire_frames < 405) {
             totals.simultaneous_points += move.score - efficient_score(turn->chains);
         }
-        if (turn->fire_frames >= 170 && turn->fire_frames < 420) {
+        if (turn->fire_frames >= 132 && turn->fire_frames < 403) {
             totals.reaction_frames += turn->fire_frames;
         }
         totals.offensive_frames =
@@ -944,10 +944,10 @@ std::optional<VersusState> Searcher::advance_versus(const VersusState &parent, c
 }
 
 double Searcher::versus_counter(const BoardData &board, std::span<const Pair> pairs) const {
-    const Searcher counter(engine_.rules(), {.beam_width = 9, .max_depth = 12, .node_limit = 4451});
+    const Searcher counter(engine_.rules(), {.beam_width = 10, .max_depth = 13, .node_limit = 5692});
     const Movegen moves{.rules = engine_.rules()};
     const auto result = search_solo_scenarios(counter, {.board = board}, pairs, spawn_moves(moves),
-                                              {.budget_frames = 893, .remaining_frames = 950}, 1);
+                                              {.budget_frames = 961, .remaining_frames = 924}, 1);
     double best = 0;
     for (const auto &candidate : result.candidates) {
         best = std::max(best, candidate.fire);

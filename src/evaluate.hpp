@@ -18,7 +18,7 @@ struct VersusOpponent {
 };
 
 // The counter search finds a lower bound of what the opponent can build.
-inline constexpr double counter_margin = 1.473;
+inline constexpr double counter_margin = 1.35;
 
 struct VersusContext {
     std::uint64_t frame{};
